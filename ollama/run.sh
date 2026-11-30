@@ -42,10 +42,19 @@ case "$ARCH" in
     *) ARCH="" ;;
 esac
 
-# Handle automatic updates without container rebuild
-if [ "$AUTO_UPDATE" = "true" ]; then
+# Handle initial installation and automatic updates without container rebuild
+OLLAMA_INSTALLED="false"
+if [ -x /data/ollama/dist/bin/ollama ] || command -v ollama > /dev/null 2>&1; then
+    OLLAMA_INSTALLED="true"
+fi
+
+if [ "$AUTO_UPDATE" = "true" ] || [ "$OLLAMA_INSTALLED" = "false" ]; then
+    if [ "$OLLAMA_INSTALLED" = "false" ]; then
+        echo "Ollama binary not found locally. Downloading Ollama..."
+    fi
+
     if [ -z "$ARCH" ]; then
-        echo "Warning: Architecture $(uname -m) is unsupported for in-container updates. Using bundled Ollama version."
+        echo "Warning: Architecture $(uname -m) is unsupported for Ollama binary downloads."
     else
         CURRENT_VERSION=$(ollama --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo "")
         TARGET_VERSION=""
@@ -63,33 +72,40 @@ if [ "$AUTO_UPDATE" = "true" ]; then
             fi
         fi
 
-        if [ -z "$TARGET_VERSION" ]; then
+        if [ -z "$TARGET_VERSION" ] && [ "$OLLAMA_INSTALLED" = "true" ]; then
             echo "Warning: Could not determine target Ollama version (network or rate-limit issue). Using current version: ${CURRENT_VERSION:-unknown}."
-        elif [ "$CURRENT_VERSION" = "$TARGET_VERSION" ]; then
+        elif [ -n "$TARGET_VERSION" ] && [ "$CURRENT_VERSION" = "$TARGET_VERSION" ]; then
             echo "Ollama is up to date (version: ${CURRENT_VERSION})."
         else
-            echo "Updating Ollama: current version is '${CURRENT_VERSION:-none}', target version is '${TARGET_VERSION}'..."
+            echo "Installing/updating Ollama: current version is '${CURRENT_VERSION:-none}', target version is '${TARGET_VERSION:-latest}'..."
             DOWNLOAD_URL="https://ollama.com/download/ollama-linux-${ARCH}.tar.zst${VER_PARAM}"
-            TEMP_DIR=$(mktemp -d)
-            if curl --fail --show-error --location --silent "$DOWNLOAD_URL" | zstd -d | tar -xf - -C "$TEMP_DIR"; then
-                cp -f "$TEMP_DIR/bin/ollama" /data/ollama/dist/bin/ollama
+            TEMP_DIR="/data/ollama/dist/.tmp_update"
+            rm -rf "$TEMP_DIR"
+            mkdir -p "$TEMP_DIR"
+            if (set -o pipefail; curl --fail --show-error --location --silent "$DOWNLOAD_URL" | zstd -d | tar -xf - -C "$TEMP_DIR") && [ -f "$TEMP_DIR/bin/ollama" ]; then
+                mv -f "$TEMP_DIR/bin/ollama" /data/ollama/dist/bin/ollama
                 chmod +x /data/ollama/dist/bin/ollama
                 if [ -d "$TEMP_DIR/lib/ollama" ]; then
                     rm -rf /data/ollama/dist/lib/ollama
-                    cp -r "$TEMP_DIR/lib/ollama" /data/ollama/dist/lib/ollama
+                    mv "$TEMP_DIR/lib/ollama" /data/ollama/dist/lib/ollama
                 fi
                 ln -sf /data/ollama/dist/bin/ollama /usr/local/bin/ollama 2>/dev/null || true
                 ln -sfn /data/ollama/dist/lib/ollama /usr/local/lib/ollama 2>/dev/null || true
-                INSTALLED_VER=$(ollama --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo "$TARGET_VERSION")
-                echo "Successfully updated Ollama to version ${INSTALLED_VER}!"
+                INSTALLED_VER=$(ollama --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo "${TARGET_VERSION:-unknown}")
+                echo "Successfully installed Ollama version ${INSTALLED_VER}!"
             else
-                echo "Warning: Failed to download or extract Ollama update. Using existing version: ${CURRENT_VERSION:-unknown}."
+                echo "Warning: Failed to download or extract Ollama. Using existing version: ${CURRENT_VERSION:-none}."
             fi
             rm -rf "$TEMP_DIR"
         fi
     fi
 else
     echo "Auto-update is disabled. Using current version: $(ollama --version 2>/dev/null || echo 'unknown')."
+fi
+
+if ! command -v ollama > /dev/null 2>&1; then
+    echo "Error: Ollama binary is not installed and could not be downloaded. Check network connectivity and restart the add-on."
+    exit 1
 fi
 
 echo "Starting Ollama server (version: $(ollama --version 2>/dev/null || echo 'unknown'))..."
@@ -101,6 +117,10 @@ trap 'echo "Stopping Ollama..."; kill -TERM $OLLAMA_PID 2>/dev/null; wait $OLLAM
 # Wait for Ollama to be available
 echo "Waiting for Ollama API to be ready..."
 until curl --silent --fail http://127.0.0.1:11434/api/tags > /dev/null; do
+    if ! kill -0 "$OLLAMA_PID" 2>/dev/null; then
+        echo "Error: Ollama server exited unexpectedly during startup."
+        exit 1
+    fi
     sleep 2
 done
 

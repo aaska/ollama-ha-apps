@@ -7,6 +7,7 @@
 - [ ] Enhance documentation.
 
 ## Done
+- [x] Switch base image to slim `ubuntu:24.04` with first-boot Ollama download to shrink backup `image.tar` from ~3.4 GB to ~130 MB [SF, REH, ISA].
 - [x] Harden `backup_exclude` in `ollama/config.yaml` to exclude entire `ollama` directory and bump version to `0.2.2` [SF, ISA].
 - [x] Create hybrid Home Assistant & Ollama app icon (`icon.png`) and logo (`logo.png`) and bump version to `0.2.1` [ISA, SF].
 - [x] Implement dynamic in-container self-update for Ollama without rebuilding and bump version to `0.2.0` [SF, ISA].

@@ -1,8 +1,22 @@
 ARG BUILD_FROM
 FROM $BUILD_FROM
 
-# Install jq, curl, zstd, and tar to parse options.json and unpack Ollama updates
-RUN apt-get update && apt-get install -y jq curl zstd tar && rm -rf /var/lib/apt/lists/*
+# Install minimal runtime and update dependencies (no recommends to keep image.tar small)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    jq \
+    libgomp1 \
+    libopenblas0 \
+    libvulkan1 \
+    tar \
+    zstd \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility \
+    NVIDIA_VISIBLE_DEVICES=all
+
+EXPOSE 11434
 
 COPY run.sh /
 RUN chmod a+x /run.sh

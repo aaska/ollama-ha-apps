@@ -27,3 +27,10 @@ We recommend doing this one model at a time, especially for large models, as dow
 
 Once the models are downloaded, they are persisted locally. You can access the Ollama API natively via Home Assistant over HTTP on port `11434` (or whatever you configure the port to be).
 
+## Backups & Storage
+
+To keep Home Assistant backups small:
+- The add-on uses a minimal `ubuntu:24.04` base image and downloads the Ollama runtime into `/data/ollama/dist` on first startup.
+- Both downloaded models (`/data/ollama/models`) and the Ollama runtime (`/data/ollama/dist`) are excluded from Home Assistant backups.
+- Internet access is required on first startup (or after restoring from a backup) so the add-on can re-download the Ollama runtime and any configured `models_to_pull`.
+
