@@ -1,4 +1,4 @@
-ARG BUILD_FROM
+ARG BUILD_FROM=docker.io/library/ubuntu:24.04
 FROM $BUILD_FROM
 
 # Install minimal runtime and update dependencies (no recommends to keep image.tar small)
