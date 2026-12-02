@@ -51,22 +51,32 @@ function buildModelHeaderCell(model) {
   return th;
 }
 
-function buildVariantSelect(model, onChange) {
-  const select = el("select");
-  select.setAttribute("aria-label", `Select tag for ${model.name}`);
-  const activeTag = getSelectedVariant(model).tag;
-  for (const variant of model.variants) {
-    const suffix = variant.installed ? " (Installed)" : (variant.tag === model.recommended_tag ? " (Best fit)" : "");
-    const opt = el("option", "", `${variant.tag}${suffix}`);
-    opt.value = variant.tag;
-    opt.selected = variant.tag === activeTag;
-    select.append(opt);
+function syncVariantSelect(cell, model, onChange) {
+  let select = cell.querySelector("select");
+  if (!select) {
+    select = el("select");
+    select.setAttribute("aria-label", `Select tag for ${model.name}`);
+    select.addEventListener("change", () => {
+      STATE.selectedTagByModel[model.name] = select.value;
+      onChange();
+    });
+    cell.replaceChildren(select);
   }
-  select.addEventListener("change", () => {
-    STATE.selectedTagByModel[model.name] = select.value;
-    onChange();
+  const activeTag = getSelectedVariant(model).tag;
+  const labels = model.variants.map((v) => {
+    const suffix = v.installed ? " (Installed)" : (v.tag === model.recommended_tag ? " (Best fit)" : "");
+    return { value: v.tag, text: `${v.tag}${suffix}` };
   });
-  return select;
+  if (select.options.length !== labels.length) {
+    select.replaceChildren(...labels.map((item) => {
+      const opt = el("option", "", item.text);
+      opt.value = item.value;
+      return opt;
+    }));
+  } else {
+    labels.forEach((item, idx) => { select.options[idx].textContent = item.text; });
+  }
+  select.value = activeTag;
 }
 
 function renderActionCell(td, variant) {
@@ -111,7 +121,7 @@ function createOrUpdateRow(existingRows, model) {
     tr.dataset.modelName = model.name;
     tr.append(buildModelHeaderCell(model), el("td"), el("td"), el("td"), el("td"), el("td"));
   }
-  tr.cells[1].replaceChildren(buildVariantSelect(model, () => applyFilterAndSort(false)));
+  syncVariantSelect(tr.cells[1], model, () => applyFilterAndSort(false));
   updateRowCells(tr, model);
   return tr;
 }
@@ -136,10 +146,22 @@ function compareModels(a, b, sortMode) {
 }
 
 function reorderDomNodes(container, orderedNodes) {
-  const move = Object.hasOwn(Element.prototype, "moveBefore")
-    ? (node) => container.moveBefore(node, null)
-    : (node) => container.append(node);
-  for (const node of orderedNodes) move(node);
+  const canMove = typeof container.moveBefore === "function" && Boolean(container.isConnected);
+  const keep = new Set(orderedNodes);
+  for (const child of Array.from(container.children)) {
+    if (!keep.has(child)) child.remove();
+  }
+  for (const node of orderedNodes) {
+    if (canMove && node.parentNode === container) {
+      try {
+        container.moveBefore(node, null);
+      } catch {
+        container.append(node);
+      }
+    } else {
+      container.append(node);
+    }
+  }
 }
 
 function applyFilterAndSort(announce) {
@@ -155,9 +177,7 @@ function applyFilterAndSort(announce) {
     return tr;
   });
   const performReorder = () => reorderDomNodes(tbody, orderedRows);
-  if (announce && sorted.length <= 200 && tbody.startViewTransition) {
-    tbody.startViewTransition(performReorder);
-  } else if (announce && sorted.length <= 200 && document.startViewTransition) {
+  if (announce && sorted.length <= 200 && document.startViewTransition) {
     document.startViewTransition(performReorder);
   } else {
     performReorder();
@@ -178,6 +198,7 @@ async function loadOverview(forceRefresh = false) {
     if (!res.ok) throw new Error(data.error || "Failed to load catalog");
     STATE.models = data.models || [];
     STATE.jobs = data.jobs || {};
+    showBanner("");
     renderHardware(data);
     applyFilterAndSort(false);
     syncPolling();

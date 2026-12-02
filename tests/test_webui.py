@@ -3,7 +3,9 @@
 import ast
 import json
 from pathlib import Path
+import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -178,6 +180,31 @@ class IngressServerAndCodeQualityTests(unittest.TestCase):
 
         code, _ = _send_raw_http(b"GET /api/overview HTTP/1.0\r\n\r\n", client_ip="192.168.1.99")
         self.assertEqual(code, 403)
+
+    def test_js_movebefore_detached_and_connected_nodes(self) -> None:
+        if not shutil.which("node"):
+            self.skipTest("node not installed")
+        app_js = (OLLAMA_DIR / "webui" / "static" / "app.js").read_text(encoding="utf-8")
+        fn_src = app_js.split("function reorderDomNodes(", 1)[1].split("\nfunction ", 1)[0]
+        script = (
+            "function reorderDomNodes(" + fn_src + "\n"
+            "const makeNode = (id) => ({ id, parentNode: null, remove() { this.parentNode.children = this.parentNode.children.filter(c => c !== this); this.parentNode = null; } });\n"
+            "const container = {\n"
+            "  isConnected: true,\n"
+            "  children: [],\n"
+            "  append(n) { this.children = this.children.filter(c => c !== n); n.parentNode = this; this.children.push(n); },\n"
+            "  moveBefore(n) {\n"
+            "    if (!this.isConnected || n.parentNode !== this) throw new Error('State-preserving atomic move cannot be performed on nodes participating in an invalid hierarchy.');\n"
+            "    this.children = this.children.filter(c => c !== n); this.children.push(n);\n"
+            "  }\n"
+            "};\n"
+            "const a = makeNode('a'), b = makeNode('b'), c = makeNode('c');\n"
+            "reorderDomNodes(container, [a, b, c]);\n"
+            "reorderDomNodes(container, [c, a]);\n"
+            "console.log(container.children.map(x => x.id).join(','));\n"
+        )
+        res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+        self.assertEqual(res.stdout.strip(), "c,a")
 
     def test_code_smell_limits(self) -> None:
         webui_dir = OLLAMA_DIR / "webui"
