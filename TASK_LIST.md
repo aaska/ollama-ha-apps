@@ -7,6 +7,7 @@
 - [ ] Enhance documentation.
 
 ## Done
+- [x] Add Home Assistant Ingress Model Manager Web UI (`ollama/webui`) sorting available Ollama models by system hardware compatibility and popularity, with unit tests, and bump version to `0.3.0` [CA, DM, ISA, REH, SFT, TDT].
 - [x] Fix `build.yaml` base image reference (`docker.io/library/ubuntu:24.04`) to pass HA Supervisor regex validation and bump version to `0.2.3` [ISA, REH].
 - [x] Switch base image to slim `ubuntu:24.04` with first-boot Ollama download to shrink backup `image.tar` from ~3.4 GB to ~130 MB [SF, REH, ISA].
 - [x] Harden `backup_exclude` in `ollama/config.yaml` to exclude entire `ollama` directory and bump version to `0.2.2` [SF, ISA].

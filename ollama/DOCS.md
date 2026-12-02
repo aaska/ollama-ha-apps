@@ -2,9 +2,17 @@
 
 This add-on allows you to run Ollama locally.
 
+## Model Manager Web UI (Ingress)
+
+Click **Open Web UI** on the add-on page (or **Ollama Models** in the Home Assistant sidebar if enabled) to open the built-in **Ollama Model Manager**:
+
+- **Live Catalog & Popularity:** Fetches available models and pull counts from `ollama.com` (with an automatic built-in catalog fallback if offline).
+- **Hardware Compatibility Scoring:** Inspects host CPU architecture, system RAM, container memory limits, and GPU VRAM to classify each model tag as **Compatible**, **Tight Fit**, or **Insufficient RAM**, pre-selecting the best-fitting tag for your machine.
+- **Smart Sorting & Live Pulls:** Ranks models by compatibility and popularity by default, and lets you pull or delete model variants directly with live download progress—without restarting the add-on.
+
 ## Configuration
 
-You can configure the models you want the add-on to automatically pull (download) upon starting.
+You can also configure startup options and models to automatically pull upon starting.
 
 ### `auto_update` (Optional)
 Whether to automatically check for and install Ollama updates upon add-on startup without having to rebuild the add-on container.
