@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     libopenblas0 \
     libvulkan1 \
+    python3 \
     tar \
     zstd \
     && rm -rf /var/lib/apt/lists/*
@@ -18,6 +19,7 @@ ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility \
 
 EXPOSE 11434
 
+COPY webui /webui
 COPY run.sh /
 RUN chmod a+x /run.sh
 ENTRYPOINT [ "/run.sh" ]

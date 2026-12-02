@@ -11,6 +11,23 @@ export LD_LIBRARY_PATH="/data/ollama/dist/lib/ollama:/usr/local/lib/ollama:${LD_
 
 mkdir -p "$OLLAMA_MODELS" /data/ollama/dist/bin /data/ollama/dist/lib
 
+# Start the Home Assistant Ingress Model Manager Web UI early so Ingress is responsive during first-boot setup
+WEBUI_PID=""
+if [ -f /webui/server.py ] && command -v python3 > /dev/null 2>&1; then
+    echo "Starting Ollama Ingress Model Manager Web UI on port 8099..."
+    python3 /webui/server.py &
+    WEBUI_PID=$!
+fi
+
+OLLAMA_PID=""
+cleanup() {
+    echo "Stopping Ollama services..."
+    [ -n "$WEBUI_PID" ] && kill -TERM "$WEBUI_PID" 2>/dev/null || true
+    [ -n "$OLLAMA_PID" ] && kill -TERM "$OLLAMA_PID" 2>/dev/null || true
+    [ -n "$OLLAMA_PID" ] && wait "$OLLAMA_PID" 2>/dev/null || true
+}
+trap cleanup TERM INT
+
 # Ensure existing persistent binary distribution is linked if present
 if [ -f /data/ollama/dist/bin/ollama ]; then
     ln -sf /data/ollama/dist/bin/ollama /usr/local/bin/ollama 2>/dev/null || true
@@ -111,8 +128,6 @@ fi
 echo "Starting Ollama server (version: $(ollama --version 2>/dev/null || echo 'unknown'))..."
 ollama serve &
 OLLAMA_PID=$!
-
-trap 'echo "Stopping Ollama..."; kill -TERM $OLLAMA_PID 2>/dev/null; wait $OLLAMA_PID' TERM INT
 
 # Wait for Ollama to be available
 echo "Waiting for Ollama API to be ready..."

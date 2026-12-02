@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Ollama Model Manager</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="page-header">
+    <div class="title-group">
+      <h1>Ollama Model Manager</h1>
+      <p class="subtitle">Browse popular Ollama models ranked by hardware compatibility and popularity.</p>
+    </div>
+    <div class="header-actions">
+      <span id="daemon-badge" class="badge badge-neutral">Checking Ollama...</span>
+      <button type="button" id="refresh-btn" class="btn btn-secondary">Refresh Catalog</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hardware-bar" aria-label="Detected System Hardware">
+      <div class="stat-card">
+        <span class="stat-label">Architecture</span>
+        <strong id="hw-arch" class="stat-value">--</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Total / Free RAM</span>
+        <strong id="hw-ram" class="stat-value">--</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Accelerator</span>
+        <strong id="hw-gpu" class="stat-value">CPU Only</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Catalog Source</span>
+        <strong id="catalog-source" class="stat-value">--</strong>
+      </div>
+    </section>
+
+    <section class="controls-panel" aria-label="Filter, sort, and custom pull controls">
+      <div class="filter-row">
+        <label class="control-field">
+          <span>Search models</span>
+          <input type="search" id="search-input" placeholder="e.g. llama, qwen, embed, vision...">
+        </label>
+        <label class="control-field">
+          <span>Compatibility filter</span>
+          <select id="compat-filter">
+            <option value="all">All models</option>
+            <option value="compatible">Compatible &amp; Tight Fit</option>
+            <option value="fits">Compatible only</option>
+            <option value="installed">Installed locally</option>
+          </select>
+        </label>
+        <label class="control-field">
+          <span>Sort order</span>
+          <select id="sort-select">
+            <option value="smart">Compatibility + Popularity (Default)</option>
+            <option value="popular">Most Popular First</option>
+            <option value="memory">Smallest Memory Footprint</option>
+          </select>
+        </label>
+      </div>
+
+      <form id="custom-pull-form" class="custom-pull-row">
+        <label for="custom-model-input" class="visually-hidden">Pull custom model tag</label>
+        <input type="text" id="custom-model-input" placeholder="Pull specific tag (e.g. llama3.2:3b or mistral:7b)" required>
+        <button type="submit" class="btn btn-primary">Pull Tag</button>
+      </form>
+    </section>
+
+    <p id="alert-banner" class="alert-banner" hidden></p>
+    <p id="reorder-status" role="status" class="visually-hidden"></p>
+
+    <div tabindex="0" role="region" aria-labelledby="models-table-caption" class="table-wrapper">
+      <table>
+        <caption id="models-table-caption" class="visually-hidden">
+          Available Ollama models sorted by system compatibility and popularity
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Model</th>
+            <th scope="col">Variant Tag</th>
+            <th scope="col">Est. Memory</th>
+            <th scope="col">System Fit</th>
+            <th scope="col">Popularity</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody id="models-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-dialog-title" closedby="any">
+    <h1 id="delete-dialog-title">Remove local model?</h1>
+    <p id="delete-dialog-desc">This deletes the downloaded weights from local storage.</p>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+      <button value="delete" class="btn btn-danger">Delete Model</button>
+    </form>
+  </dialog>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
